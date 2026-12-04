@@ -1,38 +1,37 @@
-"""Deliver the finished front page to the output path.
+"""Ship the painted front page to the place the judge reads.
 
-The drawing lives in make_front_page.py, which writes entry.png
-beside this file. This program only moves those bytes to
-/output/entry.png: it reads the PNG, checks the magic bytes,
-writes the copy, then reads the copy back and compares it byte
-for byte with the source before it prints anything. Give it a
-path as the first argument to write the copy somewhere else for
-a local dry run.
+make_front_page.py paints entry.png next to this file. This
+program only carries those bytes to /output/entry.png: it loads
+the sheet, insists the first eight bytes are the PNG signature,
+writes the copy, then loads the copy and checks the two digests
+agree before saying anything. Pass a path as the only argument
+to aim the copy elsewhere for a local trial run.
 """
 
 import hashlib
 import sys
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parent / "entry.png"
-DESTINATION = Path("/output/entry.png")
-MAGIC = b"\x89PNG\r\n\x1a\n"
+SRC = Path(__file__).resolve().parent / "entry.png"
+DST = Path("/output/entry.png")
+PNG_SIG = b"\x89PNG\r\n\x1a\n"
 
 
-def digest(data):
+def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def place_copy(where):
-    raw = SOURCE.read_bytes()
-    if raw[:8] != MAGIC:
-        raise SystemExit("entry.png is not a PNG; run make_front_page.py first")
+def ship(where):
+    raw = SRC.read_bytes()
+    if raw[:8] != PNG_SIG:
+        raise SystemExit("entry.png is not a PNG; paint it with make_front_page.py first")
     where.parent.mkdir(parents=True, exist_ok=True)
     where.write_bytes(raw)
-    again = where.read_bytes()
-    if len(again) != len(raw) or digest(again) != digest(raw):
-        raise SystemExit("copy mismatch: the output differs from entry.png")
-    print(f"wrote {where} ({len(raw)} bytes, sha256 {digest(raw)[:8]})")
+    back = where.read_bytes()
+    if len(back) != len(raw) or sha(back) != sha(raw):
+        raise SystemExit("the copy does not match entry.png byte for byte")
+    print(f"shipped {where} ({len(raw)} bytes, sha256 {sha(raw)[:8]})")
 
 
 if __name__ == "__main__":
-    place_copy(Path(sys.argv[1]) if len(sys.argv) > 1 else DESTINATION)
+    ship(Path(sys.argv[1]) if len(sys.argv) > 1 else DST)
