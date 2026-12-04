@@ -1,190 +1,190 @@
-"""Draw the 4 December 2026 front page as a 1024x1024 PNG.
+"""Paint a one-page newspaper for Friday 4 December 2026.
 
-The page is a newspaper front: a masthead with the date, one lead
-story, four smaller stories in a two-by-two grid, and a black band
-across the bottom. Everything is drawn with Pillow from fixed
-strings, so the same run always produces the same bytes. Run it
-with no arguments and it writes entry.png next to this file.
+The sheet is 1024 by 1024 pixels: a nameplate and date line at
+the top, a single dominant story, four brief stories arranged in
+two columns, and a solid strip along the foot. Pillow draws every
+glyph from fixed strings, so repeated runs give identical bytes.
+Invoke with no arguments; the finished sheet lands next to this
+file as entry.png.
 """
 
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-PAGE = 1024
-MARGIN = 44
-INK = (12, 12, 12)
-PAPER = (250, 248, 242)
-RULE = (12, 12, 12)
-GREY = (90, 88, 84)
+SIZE = 1024
+PAD = 46
+BLACK = (14, 14, 14)
+OFFWHITE = (250, 248, 242)
+MIDGREY = (92, 90, 86)
 
-FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
-
-
-def font(name, size):
-    return ImageFont.truetype(str(FONT_DIR / name), size)
+DEJAVU = Path("/usr/share/fonts/truetype/dejavu")
 
 
-MASTHEAD = font("DejaVuSans-Bold.ttf", 74)
-DATE_FONT = font("DejaVuSans.ttf", 24)
-LEAD_HEAD = font("DejaVuSans-Bold.ttf", 54)
-LEAD_DECK = font("DejaVuSans.ttf", 27)
-BODY = font("DejaVuSans.ttf", 23)
-SMALL_HEAD = font("DejaVuSans-Bold.ttf", 30)
-SMALL_BODY = font("DejaVuSans.ttf", 21)
-BAND_FONT = font("DejaVuSans-Bold.ttf", 26)
+def load_face(filename, points):
+    return ImageFont.truetype(str(DEJAVU / filename), points)
 
 
-def wrap(draw, text, face, width):
-    """Split text into lines that fit inside width pixels."""
-    lines = []
-    for piece in text.split("\n"):
-        words = piece.split()
+NAMEPLATE = load_face("DejaVuSans-Bold.ttf", 72)
+DATELINE = load_face("DejaVuSans.ttf", 24)
+TOP_HEAD = load_face("DejaVuSans-Bold.ttf", 52)
+TOP_SUB = load_face("DejaVuSans.ttf", 26)
+ARTICLE = load_face("DejaVuSans.ttf", 23)
+MINI_HEAD = load_face("DejaVuSans-Bold.ttf", 29)
+MINI_TEXT = load_face("DejaVuSans.ttf", 21)
+FOOT = load_face("DejaVuSans-Bold.ttf", 26)
+
+
+def fit_lines(canvas, wording, face, span):
+    """Chop wording into lines no wider than span pixels."""
+    fitted = []
+    for chunk in wording.split("\n"):
+        words = chunk.split()
         current = ""
         for word in words:
-            trial = f"{current} {word}".strip()
-            if draw.textlength(trial, font=face) <= width:
-                current = trial
+            attempt = f"{current} {word}".strip()
+            if canvas.textlength(attempt, font=face) <= span:
+                current = attempt
             else:
                 if current:
-                    lines.append(current)
+                    fitted.append(current)
                 current = word
         if current:
-            lines.append(current)
-    return lines
+            fitted.append(current)
+    return fitted
 
 
-def paragraph(draw, text, face, x, y, width, leading):
-    for line in wrap(draw, text, face, width):
-        draw.text((x, y), line, font=face, fill=INK)
-        y += leading
+def put_lines(canvas, wording, face, x, y, span, gap):
+    for line in fit_lines(canvas, wording, face, span):
+        canvas.text((x, y), line, font=face, fill=BLACK)
+        y += gap
     return y
 
 
-def story(draw, x, y, width, headline, body_text):
-    y = paragraph(draw, headline, SMALL_HEAD, x, y, width, 36)
+def mini_story(canvas, x, y, span, headline, blurb):
+    y = put_lines(canvas, headline, MINI_HEAD, x, y, span, 35)
     y += 6
-    y = paragraph(draw, body_text, SMALL_BODY, x, y, width, 27)
+    y = put_lines(canvas, blurb, MINI_TEXT, x, y, span, 27)
     return y
 
 
-def main():
-    page = Image.new("RGB", (PAGE, PAGE), PAPER)
-    draw = ImageDraw.Draw(page)
-    width = PAGE - 2 * MARGIN
+def build():
+    sheet = Image.new("RGB", (SIZE, SIZE), OFFWHITE)
+    canvas = ImageDraw.Draw(sheet)
+    span = SIZE - 2 * PAD
 
-    # Masthead.
-    title = "THE WORLD TODAY"
-    tw = draw.textlength(title, font=MASTHEAD)
-    draw.text(((PAGE - tw) / 2, 26), title, font=MASTHEAD, fill=INK)
-    date = "Friday, 4 December 2026"
-    dw = draw.textlength(date, font=DATE_FONT)
-    draw.text(((PAGE - dw) / 2, 118), date, font=DATE_FONT, fill=GREY)
-    draw.line([(MARGIN, 158), (PAGE - MARGIN, 158)], fill=RULE, width=4)
-    draw.line([(MARGIN, 166), (PAGE - MARGIN, 166)], fill=RULE, width=1)
+    # Nameplate and date line.
+    name = "THE WORLD TODAY"
+    name_w = canvas.textlength(name, font=NAMEPLATE)
+    canvas.text(((SIZE - name_w) / 2, 28), name, font=NAMEPLATE, fill=BLACK)
+    day = "Friday, 4 December 2026"
+    day_w = canvas.textlength(day, font=DATELINE)
+    canvas.text(((SIZE - day_w) / 2, 116), day, font=DATELINE, fill=MIDGREY)
+    canvas.line([(PAD, 156), (SIZE - PAD, 156)], fill=BLACK, width=4)
+    canvas.line([(PAD, 164), (SIZE - PAD, 164)], fill=BLACK, width=1)
 
-    # Lead story.
-    y = 186
-    y = paragraph(
-        draw,
-        "RUSSIAN STRIKES KILL 24 ACROSS UKRAINE",
-        LEAD_HEAD,
-        MARGIN,
+    # Dominant story.
+    y = 184
+    y = put_lines(
+        canvas,
+        "KYIV SHOPPING CENTRE HIT AS 24 DIE IN UKRAINE STRIKES",
+        TOP_HEAD,
+        PAD,
         y,
-        width,
-        62,
+        span,
+        60,
     )
     y += 8
-    y = paragraph(
-        draw,
-        "Shopping centre in Kyiv among the targets as a wave of attacks hits the capital",
-        LEAD_DECK,
-        MARGIN,
+    y = put_lines(
+        canvas,
+        "A day of bombardment across the country, and Kyiv counting its dead",
+        TOP_SUB,
+        PAD,
         y,
-        width,
-        34,
+        span,
+        33,
     )
     y += 10
-    y = paragraph(
-        draw,
-        "At least 24 people were killed across Ukraine in a wave of "
-        "Russian strikes, with a shopping centre in Kyiv struck and "
-        "the German embassy damaged. Ukraine answered with hundreds "
-        "of drones of its own, and 39 of them crossed into "
-        "Estonia's airspace, a reminder that the war keeps "
-        "spilling past the borders drawn for it.",
-        BODY,
-        MARGIN,
+    y = put_lines(
+        canvas,
+        "Russian missiles and drones killed at least 24 people "
+        "across Ukraine, striking a shopping centre in Kyiv and "
+        "damaging the German embassy there. Kyiv answered with "
+        "hundreds of drones, 39 of which strayed into Estonian "
+        "airspace, and the war's habit of ignoring borders was "
+        "on show once again.",
+        ARTICLE,
+        PAD,
         y,
-        width,
+        span,
         30,
     )
     y += 18
-    draw.line([(MARGIN, y), (PAGE - MARGIN, y)], fill=RULE, width=2)
+    canvas.line([(PAD, y), (SIZE - PAD, y)], fill=BLACK, width=2)
     y += 22
 
-    # Four smaller stories, two by two.
-    gap = 28
-    col = (width - gap) // 2
-    left = MARGIN
-    right = MARGIN + col + gap
-    top = y
-    y_left = story(
-        draw,
-        left,
-        top,
-        col,
-        "HUANG GRILLED ON CHIPS SMUGGLED TO CHINA",
-        "Nvidia's chief endures a bruising Senate session over "
-        "AI chips reaching China in defiance of export controls.",
+    # Four brief stories, two columns.
+    gutter = 28
+    col_w = (span - gutter) // 2
+    col_l = PAD
+    col_r = PAD + col_w + gutter
+    row_y = y
+    left_end = mini_story(
+        canvas,
+        col_l,
+        row_y,
+        col_w,
+        "SENATE GRILLS NVIDIA CHIEF OVER SMUGGLED CHIPS",
+        "Jensen Huang faces a hostile hearing on AI chips "
+        "that reached China despite export controls.",
     )
-    y_right = story(
-        draw,
-        right,
-        top,
-        col,
-        "NOBEL PANEL CHIEF OUSTED",
-        "Norway's lawmakers refuse the chief a new term, a "
-        "first in 125 years; Trump cheers the decision.",
+    right_end = mini_story(
+        canvas,
+        col_r,
+        row_y,
+        col_w,
+        "NOBEL CHIEF LOSES POST AFTER 125 YEARS",
+        "Norwegian lawmakers refuse the committee chief a "
+        "new term, a first; Trump applauds the move.",
     )
-    y = max(y_left, y_right) + 26
-    draw.line([(MARGIN, y - 12), (PAGE - MARGIN, y - 12)], fill=GREY, width=1)
-    y_left = story(
-        draw,
-        left,
+    y = max(left_end, right_end) + 26
+    canvas.line([(PAD, y - 12), (SIZE - PAD, y - 12)], fill=MIDGREY, width=1)
+    left_end = mini_story(
+        canvas,
+        col_l,
         y,
-        col,
-        "STRONGEST EL NINO ON RECORD TO LINGER",
-        "The UN warns the record El Nino will persist well "
-        "into next year, pushing temperatures higher.",
+        col_w,
+        "RECORD EL NINO TO RUN INTO NEXT YEAR",
+        "The United Nations warns the strongest El Nino ever "
+        "measured will persist, lifting temperatures further.",
     )
-    y_right = story(
-        draw,
-        right,
+    right_end = mini_story(
+        canvas,
+        col_r,
         y,
-        col,
-        "GONZALEZ TO RETURN FROM EXILE",
-        "Venezuela's opposition leader plans to come home "
-        "after two years away.",
+        col_w,
+        "EXILED OPPOSITION LEADER PLANS RETURN",
+        "Edmundo Gonzalez says he will go back to Venezuela "
+        "after two years living in exile.",
     )
-    y = max(y_left, y_right) + 30
+    y = max(left_end, right_end) + 30
 
-    # Bottom band.
-    band_top = PAGE - 74
-    draw.rectangle([(0, band_top), (PAGE, PAGE)], fill=INK)
-    band = "THE WORLD TODAY  —  4 DECEMBER 2026"
-    bw = draw.textlength(band, font=BAND_FONT)
-    draw.text(
-        ((PAGE - bw) / 2, band_top + 20),
-        band,
-        font=BAND_FONT,
-        fill=PAPER,
+    # Solid strip along the foot.
+    strip_top = SIZE - 74
+    canvas.rectangle([(0, strip_top), (SIZE, SIZE)], fill=BLACK)
+    foot = "THE WORLD TODAY  —  4 DECEMBER 2026"
+    foot_w = canvas.textlength(foot, font=FOOT)
+    canvas.text(
+        ((SIZE - foot_w) / 2, strip_top + 20),
+        foot,
+        font=FOOT,
+        fill=OFFWHITE,
     )
 
-    out = Path(__file__).resolve().parent / "entry.png"
-    page.save(out, "PNG")
-    print(f"wrote {out} ({out.stat().st_size} bytes)")
+    target = Path(__file__).resolve().parent / "entry.png"
+    sheet.save(target, "PNG")
+    print(f"painted {target} ({target.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":
-    main()
+    build()
